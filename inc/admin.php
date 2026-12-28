@@ -99,9 +99,12 @@ add_action( 'edit_form_after_title', function ( $post ) {
 			</select></div></div>
 		<div class="km-row"><label for="km_rules"><?php esc_html_e( 'House rules / instructions', 'kiss-miete' ); ?></label>
 			<div><input type="url" class="regular-text" id="km_rules" name="km_rules" placeholder="https://…" value="<?php echo esc_attr( $meta( 'rules' ) ); ?>"> <span class="description"><?php esc_html_e( 'link, e.g. to a PDF in the media library', 'kiss-miete' ); ?></span></div></div>
+		<div class="km-row"><label for="km_info"><?php esc_html_e( 'Information with the confirmation', 'kiss-miete' ); ?></label>
+			<div><textarea id="km_info" name="km_info" rows="3" placeholder="<?php esc_attr_e( 'e.g. where to leave the key on return', 'kiss-miete' ); ?>"><?php echo esc_textarea( $meta( 'info' ) ); ?></textarea>
+				<p class="description"><?php esc_html_e( 'Not shown on the website. Only tenants with a confirmed booking get this text.', 'kiss-miete' ); ?></p></div></div>
 		<div class="km-row"><label for="km_contract"><?php esc_html_e( 'Contract', 'kiss-miete' ); ?></label>
 			<div><textarea id="km_contract" name="km_contract" rows="14"><?php echo esc_textarea( $new ? km_default_contract() : $meta( 'contract' ) ); ?></textarea>
-				<p class="description"><?php esc_html_e( 'The text is an example, please adapt it. These placeholders are filled in:', 'kiss-miete' ); ?> <code>{vermieter} {mieter} {adresse} {objekt} {zeitraum} {zeiten} {preis} {kaution}</code></p></div></div>
+				<p class="description"><?php esc_html_e( 'The text is an example: adapt it, or delete it to rent without a separate contract. These placeholders are filled in:', 'kiss-miete' ); ?> <code>{vermieter} {mieter} {adresse} {objekt} {zeitraum} {zeiten} {preis} {kaution}</code></p></div></div>
 	</div>
 	<h2><?php esc_html_e( 'Description for the website', 'kiss-miete' ); ?></h2>
 	<?php
@@ -130,6 +133,7 @@ add_action( 'save_post_km_object', function ( $post_id ) {
 		'keeper'         => 'plan' === $keeper || isset( km_keepers()[ $keeper ] ) ? $keeper : '',
 		'rules'          => isset( $_POST['km_rules'] ) && is_string( $_POST['km_rules'] ) ? esc_url_raw( wp_unslash( $_POST['km_rules'] ), array( 'http', 'https' ) ) : '',
 		'contract'       => km_post_text( 'km_contract' ),
+		'info'           => km_post_text( 'km_info' ),
 	);
 	foreach ( $fields as $key => $value ) {
 		update_post_meta( $post_id, '_km_' . $key, wp_slash( $value ) );
@@ -166,7 +170,7 @@ add_action( 'edit_form_after_title', function ( $post ) {
 					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $status, $key ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
 			</select>
-			<label><input type="checkbox" name="km_inform" value="1" <?php checked( ! $new ); ?>> <?php esc_html_e( 'Send an email when the status changes', 'kiss-miete' ); ?></label></div></div>
+			<label><input type="checkbox" name="km_inform" value="1" checked> <?php echo esc_html( $new ? __( 'Send the confirmation by email', 'kiss-miete' ) : __( 'Send an email when the status changes', 'kiss-miete' ) ); ?></label></div></div>
 		<div class="km-row"><label for="km_text"><?php esc_html_e( 'Text for this email', 'kiss-miete' ); ?></label>
 			<div><textarea id="km_text" name="km_text" rows="2" placeholder="<?php esc_attr_e( 'optional, e.g. a reason', 'kiss-miete' ); ?>"></textarea></div></div>
 		<div class="km-row"><label for="km_object"><?php esc_html_e( 'Rental object', 'kiss-miete' ); ?></label>
@@ -180,9 +184,7 @@ add_action( 'edit_form_after_title', function ( $post ) {
 				<input type="date" name="km_to" aria-label="<?php esc_attr_e( 'To', 'kiss-miete' ); ?>" value="<?php echo esc_attr( $booking['to'] ); ?>"> <span class="description"><?php esc_html_e( 'empty = one day', 'kiss-miete' ); ?></span></div></div>
 		<div class="km-row"><label for="km_price"><?php echo esc_html( sprintf( /* translators: %s: currency */ __( 'Price (%s)', 'kiss-miete' ), km_setting( 'currency' ) ) ); ?></label>
 			<div><input type="text" inputmode="decimal" class="km-money" id="km_price" name="km_price" value="<?php echo esc_attr( $new ? '' : km_plain_money( $booking['price'] ) ); ?>"> <span class="description"><?php esc_html_e( 'empty = calculate', 'kiss-miete' ); ?></span>
-				<?php if ( $booking['discount'] ) : ?>
-					<strong><?php echo esc_html( __( 'Discount claimed, please check:', 'kiss-miete' ) . ' ' . get_post_meta( $booking['object'], '_km_discount_label', true ) ); ?></strong>
-				<?php endif; ?></div></div>
+				<label><input type="checkbox" name="km_discount" value="1" <?php checked( $booking['discount'], '1' ); ?>> <?php echo esc_html( $new ? __( 'Discount', 'kiss-miete' ) : ( get_post_meta( $booking['object'], '_km_discount_label', true ) ?: __( 'Discount', 'kiss-miete' ) ) ); ?></label></div></div>
 		<?php
 		$row( 'paid', __( 'Paid on', 'kiss-miete' ), 'date' );
 		$row( 'name', __( 'Name', 'kiss-miete' ) );
@@ -198,7 +200,7 @@ add_action( 'edit_form_after_title', function ( $post ) {
 		<?php if ( ! $new ) : ?>
 			<div class="km-row"><strong><?php esc_html_e( 'Handover by', 'kiss-miete' ); ?></strong><div><?php echo esc_html( $keeper ? $keeper['name'] : '–' ); ?></div></div>
 			<?php if ( $booking['token'] ) : ?>
-				<div class="km-row"><strong><?php esc_html_e( 'Contract', 'kiss-miete' ); ?></strong><div><a href="<?php echo esc_url( km_contract_link( $booking ) ); ?>" target="_blank"><?php esc_html_e( 'View and print', 'kiss-miete' ); ?></a></div></div>
+				<div class="km-row"><strong><?php esc_html_e( 'Page for the tenant', 'kiss-miete' ); ?></strong><div><a href="<?php echo esc_url( km_contract_link( $booking ) ); ?>" target="_blank"><?php esc_html_e( 'View and print', 'kiss-miete' ); ?></a></div></div>
 			<?php endif; ?>
 		<?php endif; ?>
 		<div class="km-row"><span></span><div>
@@ -225,19 +227,24 @@ add_action( 'save_post_km_booking', function ( $post_id ) {
 		km_notice( __( 'Not saved: please check object and period.', 'kiss-miete' ), 'error' );
 		return;
 	}
-	$price  = km_parse_money( km_post( 'km_price' ) );
+	$discount = '1' === km_post( 'km_discount' ) ? '1' : '';
+	$price    = km_parse_money( km_post( 'km_price' ) );
+	if ( $discount !== $old['discount'] && (string) $price === (string) $old['price'] ) {
+		$price = ''; // Rabatt geändert, Preis nicht von Hand: neu berechnen.
+	}
 	$fields = array(
-		'object'  => $object->ID,
-		'from'    => $from,
-		'to'      => $to,
-		'status'  => $status,
-		'price'   => '' !== $price ? $price : ( 'blocked' === $status ? 0 : (int) km_total_price( $object->ID, $from, $to, (bool) $old['discount'] ) ),
-		'paid'    => km_clean_date( km_post( 'km_paid' ) ),
-		'name'    => km_post( 'km_name' ),
-		'email'   => sanitize_email( km_post( 'km_email' ) ),
-		'phone'   => km_post( 'km_phone' ),
-		'address' => km_post( 'km_address' ),
-		'note'    => km_post_text( 'km_note' ),
+		'object'   => $object->ID,
+		'from'     => $from,
+		'to'       => $to,
+		'status'   => $status,
+		'price'    => '' !== $price ? $price : ( 'blocked' === $status ? 0 : (int) km_total_price( $object->ID, $from, $to, (bool) $discount ) ),
+		'discount' => $discount,
+		'paid'     => km_clean_date( km_post( 'km_paid' ) ),
+		'name'     => km_post( 'km_name' ),
+		'email'    => sanitize_email( km_post( 'km_email' ) ),
+		'phone'    => km_post( 'km_phone' ),
+		'address'  => km_post( 'km_address' ),
+		'note'     => km_post_text( 'km_note' ),
 	);
 	if ( '' === $old['token'] && '' === $old['status'] ) {
 		$fields['token']    = bin2hex( random_bytes( 16 ) );
@@ -267,9 +274,17 @@ add_action( 'save_post_km_booking', function ( $post_id ) {
 
 /** Mail zum neuen Status schicken und sagen, ob es geklappt hat. */
 function km_inform( $id, $text = '' ) {
+	$booking = km_get_booking( $id );
+	if ( ! in_array( $booking['status'], array( 'confirmed', 'declined', 'cancelled' ), true ) ) {
+		return;
+	}
 	if ( km_mail_status( $id, $text ) ) {
 		delete_post_meta( $id, '_km_mailfail' );
-		km_notice( __( 'Saved. The people concerned have been informed by email.', 'kiss-miete' ) );
+		if ( is_email( $booking['email'] ) ) {
+			km_notice( __( 'Saved. The people concerned have been informed by email.', 'kiss-miete' ) );
+		} else {
+			km_notice( __( 'Saved. There is no email address for the tenant, so please inform them yourself.', 'kiss-miete' ), 'warning' );
+		}
 	} else {
 		update_post_meta( $id, '_km_mailfail', '1' );
 		km_notice( __( 'Saved, but the email could not be sent. Please inform the tenant yourself.', 'kiss-miete' ), 'warning' );

@@ -34,8 +34,10 @@ Jedes Objekt hat eine eigene Seite unter `/miete/…`. Anderswo hilft der Block 
 
 - **Preise:** Ein leerer Wochentag ist nicht mietbar. Feiertage werden berechnet, welche gelten, wählst du in den Einstellungen.
 - **Rabatt:** Der Mieter hakt ihn an, du prüfst ihn vor dem Bestätigen.
+- **Anfragen per Mail oder Telefon:** *Vermietung → Neue Buchung* erfassen. Der Tag ist sofort belegt, der Preis wird berechnet, und die Bestätigung geht per Mail an Mieter und Übergabe. Mindestfrist und Mietdauer gelten hier nicht.
 - **Tage sperren:** Neue Buchung mit dem Status «Gesperrt (Eigenbedarf)».
-- **Vertrag:** Der mitgelieferte Text ist nur ein Beispiel. Bitte vor dem Einsatz anpassen und prüfen. Jede Buchung behält den Text, den der Mieter akzeptiert hat.
+- **Vertrag:** Er ist freiwillig. Ohne Text gilt die bestätigte Buchung. Der mitgelieferte Text ist nur ein Beispiel. Bitte vor dem Einsatz anpassen und prüfen. Jede Buchung behält den Text, den der Mieter akzeptiert hat.
+- **Hinweise mit der Bestätigung:** Text pro Objekt, den nur bestätigte Mieter erhalten, z. B. wohin der Schlüssel bei der Rückgabe kommt.
 - **Rolle:** Wer nur die Vermietung betreut, bekommt die Rolle «Vermietung verwalten» und sieht sonst nichts von WordPress ausser Mediathek und eigenem Profil.
 - **Mails:** Das Plugin verschickt sie über WordPress. Kommen sie nicht an, hilft ein SMTP-Plugin.
 - **Datenschutz:** Mieterdaten bleiben in deinem WordPress und werden nach der eingestellten Frist gelöscht (Standard: 24 Monate nach der Miete). Objekt, Datum und Betrag bleiben für die Abrechnung.

@@ -48,7 +48,7 @@ function km_mail_request( $id ) {
 		sprintf( __( 'Hello %s', 'kiss-miete' ), $booking['name'] ),
 		__( 'Thank you for your request. The date is reserved for you. The booking only becomes binding when we confirm it.', 'kiss-miete' ),
 		km_booking_summary( $booking ),
-		__( 'Contract and current status:', 'kiss-miete' ) . "\n" . km_contract_link( $booking ),
+		__( 'Details and current status:', 'kiss-miete' ) . "\n" . km_contract_link( $booking ),
 		km_setting( 'landlord' ),
 	), $office );
 	$staff   = km_send( $office, __( 'New request:', 'kiss-miete' ) . ' ' . $subject, array(
@@ -96,7 +96,8 @@ function km_mail_status( $id, $text = '' ) {
 		$text,
 		km_booking_summary( $booking ),
 		$contact,
-		$confirmed && $booking['token'] ? __( 'Contract and current status:', 'kiss-miete' ) . "\n" . km_contract_link( $booking ) : '',
+		$confirmed ? (string) get_post_meta( $booking['object'], '_km_info', true ) : '',
+		$confirmed && $booking['token'] ? __( 'Details and current status:', 'kiss-miete' ) . "\n" . km_contract_link( $booking ) : '',
 		km_setting( 'landlord' ),
 	), $office );
 	if ( $keeper && 'declined' !== $booking['status'] ) {

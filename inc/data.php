@@ -9,7 +9,8 @@
  *   _km_times      Text zu Übergabe und Rückgabe, z. B. "09:00 bis 08:00 am Folgetag"
  *   _km_min_days, _km_max_days, _km_lead (Tage Vorlauf), _km_months (wie weit im Voraus)
  *   _km_discount, _km_discount_label, _km_deposit
- *   _km_contract   Vertragstext mit Platzhaltern
+ *   _km_contract   Vertragstext mit Platzhaltern, leer = ohne Vertrag
+ *   _km_info       Hinweise, die der Mieter erst mit der Bestätigung erhält
  *   _km_rules      Link zu Hausordnung / Anleitung
  *   _km_keeper     '' = niemand, 'plan' = laut Wochenplan, sonst Kennung der Person
  */

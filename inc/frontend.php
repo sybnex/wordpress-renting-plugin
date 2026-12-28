@@ -178,6 +178,7 @@ function km_render_form( $object_id, $form ) {
 	$max      = max( km_limit( $object_id, 'min_days' ), km_limit( $object_id, 'max_days' ) );
 	$discount = (int) get_post_meta( $object_id, '_km_discount', true );
 	$rules    = get_post_meta( $object_id, '_km_rules', true );
+	$contract = get_post_meta( $object_id, '_km_contract', true );
 	$range    = 'min="' . km_first_day( $object_id ) . '" max="' . km_last_day( $object_id ) . '" required';
 	ob_start();
 	?>
@@ -213,14 +214,18 @@ function km_render_form( $object_id, $form ) {
 		<?php if ( $discount ) : ?>
 			<p><label><input type="checkbox" name="km_discount" value="1" <?php checked( $value( 'discount' ), '1' ); ?>> <?php echo esc_html( get_post_meta( $object_id, '_km_discount_label', true ) . ' (– ' . km_money( $discount ) . ')' ); ?></label></p>
 		<?php endif; ?>
+		<?php if ( $contract ) : ?>
 		<details>
 			<summary><?php esc_html_e( 'Read the contract', 'kiss-miete' ); ?></summary>
-			<div class="km-contract"><?php echo nl2br( esc_html( km_fill_contract( get_post_meta( $object_id, '_km_contract', true ), $object_id ) ) ); ?></div>
+			<div class="km-contract"><?php echo nl2br( esc_html( km_fill_contract( $contract, $object_id ) ) ); ?></div>
 		</details>
+		<?php endif; ?>
 		<?php if ( $rules ) : ?>
 			<p><a href="<?php echo esc_url( $rules ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'House rules / instructions', 'kiss-miete' ); ?></a></p>
 		<?php endif; ?>
-		<p><label><input type="checkbox" name="km_accept" value="1" required> <?php echo esc_html( $rules ? __( 'I accept the contract and the rules.', 'kiss-miete' ) : __( 'I accept the contract.', 'kiss-miete' ) ); ?></label></p>
+		<?php if ( $contract || $rules ) : ?>
+			<p><label><input type="checkbox" name="km_accept" value="1" required> <?php echo esc_html( $contract && $rules ? __( 'I accept the contract and the rules.', 'kiss-miete' ) : ( $contract ? __( 'I accept the contract.', 'kiss-miete' ) : __( 'I accept the rules.', 'kiss-miete' ) ) ); ?></label></p>
+		<?php endif; ?>
 		<p class="km-total" aria-live="polite" hidden><?php esc_html_e( 'Price:', 'kiss-miete' ); ?> <strong></strong></p>
 		<p><button type="submit" class="wp-element-button"><?php esc_html_e( 'Send request', 'kiss-miete' ); ?></button></p>
 		<p class="km-note"><?php esc_html_e( 'The request is free of charge. The booking becomes binding with our confirmation. We only use your details for this rental.', 'kiss-miete' ); ?></p>
@@ -265,8 +270,10 @@ add_action( 'template_redirect', function () {
 	if ( '' === $error && preg_match( '#://|www\.|@|[<>]#i', $fields['name'] ) ) {
 		$error = __( 'Please check the name.', 'kiss-miete' );
 	}
-	if ( '' === $error && ! $text( 'km_accept', 1 ) ) {
-		$error = __( 'Please accept the contract.', 'kiss-miete' );
+	$contract = get_post_meta( $object->ID, '_km_contract', true );
+	$accept   = $contract || get_post_meta( $object->ID, '_km_rules', true );
+	if ( '' === $error && $accept && ! $text( 'km_accept', 1 ) ) {
+		$error = __( 'Please accept the conditions.', 'kiss-miete' );
 	}
 	if ( '' === $error && '' !== $text( 'km_website', 10 ) ) {
 		$error = __( 'The request could not be sent.', 'kiss-miete' ); // Unsichtbares Feld, das nur Programme ausfüllen.
@@ -278,8 +285,8 @@ add_action( 'template_redirect', function () {
 		$id = km_create_booking( $fields + array(
 			'status'   => 'requested',
 			'price'    => km_total_price( $object->ID, $fields['from'], $fields['to'], (bool) $fields['discount'] ),
-			'contract' => get_post_meta( $object->ID, '_km_contract', true ),
-			'accepted' => current_time( 'Y-m-d H:i' ),
+			'contract' => $contract,
+			'accepted' => $accept ? current_time( 'Y-m-d H:i' ) : '',
 		) );
 		if ( $id ) {
 			if ( ! km_mail_request( $id ) ) {
@@ -333,6 +340,7 @@ add_action( 'template_redirect', function () {
 	$statuses = km_statuses();
 	$keeper   = 'confirmed' === $booking['status'] ? km_keeper( $booking['object'], $booking['from'] ) : null;
 	$rules    = get_post_meta( $booking['object'], '_km_rules', true );
+	$info     = 'confirmed' === $booking['status'] ? get_post_meta( $booking['object'], '_km_info', true ) : '';
 	$title    = get_post_field( 'post_title', $booking['object'], 'raw' );
 	?>
 <!DOCTYPE html>
@@ -348,7 +356,10 @@ add_action( 'template_redirect', function () {
 	<?php if ( $keeper ) : ?>
 		<p><?php esc_html_e( 'Contact for the handover:', 'kiss-miete' ); ?><br><?php echo nl2br( esc_html( km_person_lines( $keeper ) ) ); ?></p>
 	<?php endif; ?>
-	<div class="km-contract"><?php echo nl2br( esc_html( km_fill_contract( $booking['contract'], $booking['object'], $booking ) ) ); ?></div>
+	<?php if ( $info ) : ?>
+		<p><?php echo nl2br( esc_html( $info ) ); ?></p>
+	<?php endif; ?>
+	<div class="km-contract"><?php echo nl2br( esc_html( $booking['contract'] ? km_fill_contract( $booking['contract'], $booking['object'], $booking ) : km_booking_summary( $booking ) . "\n\n" . __( 'Tenant:', 'kiss-miete' ) . "\n" . $booking['name'] . "\n" . $booking['address'] ) ); ?></div>
 	<?php if ( $booking['accepted'] ) : ?>
 		<p>
 		<?php
