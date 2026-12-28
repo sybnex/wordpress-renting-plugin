@@ -34,7 +34,7 @@ foreach ( glob( __DIR__ . '/../languages/*.l10n.php' ) as $file ) {
 		$problems[] = "nicht mehr gebraucht: $text";
 	}
 	foreach ( $messages as $text => $translation ) {
-		if ( '' === $translation || preg_match_all( '/%(\d\$)?s/', $text ) !== preg_match_all( '/%(\d\$)?s/', $translation ) ) {
+		if ( '' === $translation || preg_match_all( '/%(\d\$)?[sd]/', $text ) !== preg_match_all( '/%(\d\$)?[sd]/', $translation ) ) {
 			$problems[] = "leer oder %s falsch: $text";
 		}
 	}

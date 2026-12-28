@@ -7,6 +7,7 @@
  * Felder pro Mietobjekt (km_object):
  *   _km_prices     Preis pro Tag, Schlüssel 1 (Montag) bis 7 (Sonntag) und "holiday"; '' = nicht mietbar
  *   _km_times      Text zu Übergabe und Rückgabe, z. B. "09:00 bis 08:00 am Folgetag"
+ *   _km_cancel (bis so viele Tage vorher kann der Mieter selbst stornieren)
  *   _km_min_days, _km_max_days, _km_lead (Tage Vorlauf), _km_months (wie weit im Voraus)
  *   _km_discount, _km_discount_label, _km_deposit
  *   _km_contract   Vertragstext mit Platzhaltern, leer = ohne Vertrag
@@ -120,6 +121,22 @@ function km_setting( $key ) {
 /* ---------- Tage und Beträge ---------- */
 
 /** Prüft ein Datum im Format JJJJ-MM-TT und gibt es zurück, sonst ''. */
+/**
+ * Räumt eingetippten Text auf: unsichtbare Zeichen weg, besondere Leerzeichen zu normalen, keine am Rand.
+ * Ein Feld, das nur aus Leerzeichen besteht, ist danach leer.
+ */
+function km_tidy( $text, $multiline = false ) {
+	$text = str_replace( array( "\r\n", "\r" ), "\n", (string) $text );
+	$text = (string) preg_replace( '/[\x{AD}\x{200B}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2060}-\x{2069}\x{2800}\x{3164}\x{FEFF}]/u', '', $text );
+	return trim( (string) preg_replace( $multiline ? '/[^\S\n ]/u' : '/\s+/u', ' ', $text ) );
+}
+
+/** Mailadresse ohne Leerzeichen, oder ''. Eine falsche wird nie stillschweigend "korrigiert". */
+function km_clean_email( $text ) {
+	$email = str_replace( ' ', '', km_tidy( $text ) );
+	return is_email( $email ) ? $email : '';
+}
+
 function km_clean_date( $date ) {
 	if ( ! is_string( $date ) || ! preg_match( '/^([12]\d{3})-(\d\d)-(\d\d)$/D', $date, $m ) ) {
 		return '';
@@ -150,7 +167,9 @@ function km_period( $from, $to ) {
 
 /** "1'200.50" oder "1200,5" in Rappen; '' wenn es kein Betrag ist. */
 function km_parse_money( $text ) {
-	$text = str_replace( array( "'", '’', ' ', ',' ), array( '', '', '', '.' ), trim( (string) $text ) );
+	// Auch "CHF 1'200.-" und "120.–" verstehen.
+	$text = preg_replace( '/^[a-z]{2,4}(?=\d)|(?<=\d)[.,]?[-–—]+$/iu', '', str_replace( array( "'", '’', ' ' ), '', km_tidy( $text ) ) );
+	$text = str_replace( ',', '.', (string) $text );
 	return preg_match( '/^\d{1,7}(\.\d{1,2})?$/D', $text ) ? (int) round( (float) $text * 100 ) : '';
 }
 
@@ -261,6 +280,7 @@ function km_limit( $object_id, $key ) {
 		'max_days' => array( 1, 1, 90 ),
 		'lead'     => array( 2, 0, 365 ),
 		'months'   => array( 12, 1, 24 ),
+		'cancel'   => array( 14, 0, 365 ),
 	);
 	$value  = get_post_meta( $object_id, '_km_' . $key, true );
 	return min( $limits[ $key ][2], max( $limits[ $key ][1], '' === $value ? $limits[ $key ][0] : (int) $value ) );

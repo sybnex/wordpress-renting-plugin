@@ -37,20 +37,27 @@ function km_send( $to, $subject, $parts, $reply_to ) {
 	return wp_mail( $to, $subject, implode( "\n\n", array_filter( $parts ) ) . "\n", is_email( $reply_to ) ? array( 'Reply-To: ' . $reply_to ) : array() );
 }
 
-/** Neue Anfrage: Bestätigung des Eingangs an den Mieter, Hinweis an Verwaltung und Übergabe. */
+/** Neue Anfrage: Der Mieter muss zuerst zeigen, dass die Mailadresse ihm gehört. Sonst erfährt niemand davon. */
+function km_mail_verify( $id ) {
+	$booking = km_get_booking( $id );
+	$subject = get_post_field( 'post_title', $booking['object'], 'raw' ) . ', ' . km_period( $booking['from'], $booking['to'] );
+	return km_send( $booking['email'], __( 'Please confirm your request:', 'kiss-miete' ) . ' ' . $subject, array(
+		/* translators: %s: name */
+		sprintf( __( 'Hello %s', 'kiss-miete' ), $booking['name'] ),
+		__( 'Please open this page and confirm your request there. The date is held for you for one hour.', 'kiss-miete' ) . "\n" . km_contract_link( $booking ),
+		km_booking_summary( $booking ),
+		__( 'On the same page you can always see the current status. Please keep this email.', 'kiss-miete' ),
+		__( 'Was this not you? Then simply ignore this email, and the request will be deleted.', 'kiss-miete' ),
+		km_setting( 'landlord' ),
+	), km_setting( 'email' ) );
+}
+
+/** Der Mieter hat die Anfrage bestätigt: Hinweis an Verwaltung und Übergabe. */
 function km_mail_request( $id ) {
 	$booking = km_get_booking( $id );
 	$keeper  = km_keeper( $booking['object'], $booking['from'] );
 	$office  = km_setting( 'email' );
 	$subject = get_post_field( 'post_title', $booking['object'], 'raw' ) . ', ' . km_period( $booking['from'], $booking['to'] );
-	$tenant  = km_send( $booking['email'], __( 'Your request:', 'kiss-miete' ) . ' ' . $subject, array(
-		/* translators: %s: name */
-		sprintf( __( 'Hello %s', 'kiss-miete' ), $booking['name'] ),
-		__( 'Thank you for your request. The date is reserved for you. The booking only becomes binding when we confirm it.', 'kiss-miete' ),
-		km_booking_summary( $booking ),
-		__( 'Details and current status:', 'kiss-miete' ) . "\n" . km_contract_link( $booking ),
-		km_setting( 'landlord' ),
-	), $office );
 	$staff   = km_send( $office, __( 'New request:', 'kiss-miete' ) . ' ' . $subject, array(
 		km_booking_summary( $booking ),
 		__( 'Tenant:', 'kiss-miete' ) . "\n" . km_person_lines( $booking ) . "\n" . $booking['address'],
@@ -65,7 +72,20 @@ function km_mail_request( $id ) {
 			km_booking_summary( $booking ),
 		), $office );
 	}
-	return $tenant && $staff;
+	return $staff;
+}
+
+/** Der Mieter hat selbst storniert: alle informieren. */
+function km_mail_cancelled( $id ) {
+	$booking = km_get_booking( $id );
+	$sent    = km_send( km_setting( 'email' ), __( 'Cancelled by the tenant:', 'kiss-miete' ) . ' ' . get_post_field( 'post_title', $booking['object'], 'raw' ) . ', ' . km_period( $booking['from'], $booking['to'] ), array(
+		__( 'The tenant has cancelled. The date is free again.', 'kiss-miete' ),
+		$booking['paid'] ? __( 'Please note: this booking has already been paid.', 'kiss-miete' ) : '',
+		km_booking_summary( $booking ),
+		__( 'Tenant:', 'kiss-miete' ) . "\n" . km_person_lines( $booking ),
+		admin_url( 'post.php?action=edit&post=' . $id ),
+	), $booking['email'] );
+	return km_mail_status( $id ) && $sent;
 }
 
 /** Bestätigt, abgelehnt oder storniert. */

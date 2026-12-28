@@ -2,6 +2,14 @@
 
 Der oberste Eintrag muss zur Version in `kiss-miete.php` passen. Das Plugin zeigt diese Liste in WordPress unter «Details ansehen».
 
+## 0.3.0 – 2026-12-28
+
+- Mieter bestätigen ihre Anfrage zuerst per Mail. Ohne Bestätigung wird das Datum nach einer Stunde wieder frei
+- Mieter können auf ihrer Seite selbst stornieren, mit einer Frist pro Objekt (Vorgabe: 14 Tage)
+- Höchstens 20 Anfragen pro Stunde für die ganze Website
+- Felder nur aus Leerzeichen und unsichtbaren Zeichen gelten als leer, Beträge wie «CHF 120.-» werden verstanden
+- Ungültige Beträge werden gemeldet statt still ignoriert
+
 ## 0.2.0 – 2026-12-28
 
 - Buchungen per Mail oder Telefon: Bestätigung geht direkt beim Erfassen raus, Rabatt anwählbar

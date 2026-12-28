@@ -5,13 +5,15 @@
  * Felder pro Buchung (km_booking), jeweils als _km_<name>:
  *   object, from, to, status, name, email, phone, address, message, discount,
  *   price (Rappen), paid (Tag der Zahlung), note (intern),
- *   contract (Vertragstext bei der Anfrage), accepted (Zeitpunkt), token (Link für den Mieter)
+ *   contract (Vertragstext bei der Anfrage), accepted (Zeitpunkt), token (Link für den Mieter),
+ *   created (Unix-Zeit der Anfrage über die Website)
  */
 
 defined( 'ABSPATH' ) || exit;
 
 function km_statuses() {
 	return array(
+		'pending'   => __( 'Email not confirmed', 'kiss-miete' ),
 		'requested' => __( 'Requested', 'kiss-miete' ),
 		'confirmed' => __( 'Confirmed', 'kiss-miete' ),
 		'declined'  => __( 'Declined', 'kiss-miete' ),
@@ -20,10 +22,12 @@ function km_statuses() {
 	);
 }
 
-/** In diesen Zuständen ist der Tag vergeben. */
-const KM_ACTIVE = array( 'requested', 'confirmed', 'blocked' );
+/** In diesen Zuständen ist der Tag vergeben, bei 'pending' nur während KM_HOLD Sekunden. */
+const KM_ACTIVE = array( 'pending', 'requested', 'confirmed', 'blocked' );
 
-const KM_FIELDS = array( 'object', 'from', 'to', 'status', 'name', 'email', 'phone', 'address', 'message', 'discount', 'price', 'paid', 'note', 'contract', 'accepted', 'token' );
+const KM_HOLD = 3600;
+
+const KM_FIELDS = array( 'object', 'from', 'to', 'status', 'name', 'email', 'phone', 'address', 'message', 'discount', 'price', 'paid', 'note', 'contract', 'accepted', 'token', 'created' );
 
 function km_get_booking( $id ) {
 	$booking = array( 'id' => (int) $id );
@@ -53,7 +57,7 @@ function km_find_bookings( $object_id, $from, $to, $statuses = KM_ACTIVE ) {
 	if ( $object_id ) {
 		$query[] = array( 'key' => '_km_object', 'value' => (string) $object_id );
 	}
-	return array_map( 'km_get_booking', get_posts( array(
+	$bookings = array_map( 'km_get_booking', get_posts( array(
 		'post_type'      => 'km_booking',
 		'post_status'    => 'publish',
 		'posts_per_page' => -1,
@@ -62,6 +66,9 @@ function km_find_bookings( $object_id, $from, $to, $statuses = KM_ACTIVE ) {
 		'no_found_rows'  => true,
 		'meta_query'     => $query,
 	) ) );
+	return array_values( array_filter( $bookings, function ( $booking ) {
+		return 'pending' !== $booking['status'] || (int) $booking['created'] > time() - KM_HOLD;
+	} ) );
 }
 
 /** Belegte Tage als array( Tag => true ). */
@@ -142,10 +149,17 @@ function km_create_booking( $fields ) {
 	} );
 }
 
-/** Ändert den Status. false, wenn der Zeitraum inzwischen anders vergeben ist. */
-function km_set_status( $id, $status ) {
-	$booking = km_get_booking( $id );
-	return (bool) km_locked( $booking['object'], function () use ( $id, $status, $booking ) {
+/**
+ * Ändert den Status. false, wenn der Zeitraum inzwischen anders vergeben ist
+ * oder die Buchung nicht (mehr) in einem der Zustände $only ist.
+ */
+function km_set_status( $id, $status, $only ) {
+	return (bool) km_locked( km_get_booking( $id )['object'], function () use ( $id, $status, $only ) {
+		clean_post_cache( $id ); // Unter der Sperre neu lesen, was ein anderer Aufruf geändert haben könnte.
+		$booking = km_get_booking( $id );
+		if ( ! in_array( $booking['status'], $only, true ) ) {
+			return false;
+		}
 		if ( in_array( $status, KM_ACTIVE, true ) && ! km_is_free( $booking['object'], $booking['from'], $booking['to'], $id ) ) {
 			return false;
 		}
@@ -154,11 +168,34 @@ function km_set_status( $id, $status ) {
 	} );
 }
 
+/** Kann der Mieter selbst stornieren? Eine offene Anfrage immer, eine bestätigte Buchung bis zur Frist. */
+function km_can_cancel( $booking ) {
+	$last = km_add_days( $booking['from'], -km_limit( $booking['object'], 'cancel' ) );
+	return 'requested' === $booking['status'] || ( 'confirmed' === $booking['status'] && current_time( 'Y-m-d' ) <= $last );
+}
+
 /* ---------- Löschfrist ---------- */
 
 add_action( 'init', function () {
 	if ( is_admin() && ! wp_next_scheduled( 'km_daily' ) ) {
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'km_daily' );
+	}
+} );
+
+/** Löscht Anfragen, deren Mailadresse nach einem Tag nicht bestätigt ist. */
+add_action( 'km_daily', function () {
+	$ids = get_posts( array(
+		'post_type'      => 'km_booking',
+		'post_status'    => 'any',
+		'posts_per_page' => 500,
+		'fields'         => 'ids',
+		'meta_query'     => array(
+			array( 'key' => '_km_status', 'value' => 'pending' ),
+			array( 'key' => '_km_created', 'value' => time() - DAY_IN_SECONDS, 'compare' => '<', 'type' => 'UNSIGNED' ),
+		),
+	) );
+	foreach ( $ids as $id ) {
+		wp_delete_post( $id, true );
 	}
 } );
 

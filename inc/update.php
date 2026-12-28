@@ -75,6 +75,7 @@ function km_details_description() {
 		__( 'Price for each weekday, own price for public holidays, discount and deposit', 'kiss-miete' ),
 		__( 'Calendar with free days and prices, request form with contract', 'kiss-miete' ),
 		__( 'Confirm or decline with one click, emails go out by themselves', 'kiss-miete' ),
+		__( 'Tenants confirm their request by email and can cancel it themselves', 'kiss-miete' ),
 		__( 'Weekly plan of who hands over the key', 'kiss-miete' ),
 		__( 'Accounting per year with export for Excel', 'kiss-miete' ),
 		__( 'Own role “Rental manager” for people who only look after the rentals', 'kiss-miete' ),

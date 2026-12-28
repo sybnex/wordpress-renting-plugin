@@ -84,7 +84,7 @@ function km_render_booking( $object_id ) {
 	}
 	$html = '<div class="km-booking" id="km-' . $object_id . '">';
 	if ( isset( $_GET['km_ok'] ) && (string) $object_id === $_GET['km_ok'] ) {
-		$html .= '<p class="km-ok" role="status">' . esc_html__( 'Thank you! The date is reserved for you. We have sent you an email and will get back to you with the confirmation.', 'kiss-miete' ) . '</p>';
+		$html .= '<p class="km-ok" role="status">' . esc_html__( 'Almost done! We have sent you an email. Please open the link in it within one hour and confirm your request there. Only then do we receive it.', 'kiss-miete' ) . '</p>';
 	}
 	return $html . km_render_prices( $object_id ) . km_render_calendar( $object_id ) . km_render_form( $object_id, isset( $km_form[ $object_id ] ) ? $km_form[ $object_id ] : array() ) . '</div>';
 }
@@ -127,6 +127,8 @@ function km_render_prices( $object_id ) {
 	if ( $times ) {
 		$html .= $row( __( 'Handover and return', 'kiss-miete' ), $times );
 	}
+	/* translators: %d: number of days */
+	$html .= $row( __( 'Cancel online', 'kiss-miete' ), sprintf( __( 'up to %d days before the start', 'kiss-miete' ), km_limit( $object_id, 'cancel' ) ) );
 	return $html . '</tbody></table>';
 }
 
@@ -247,7 +249,7 @@ add_action( 'template_redirect', function () {
 		return;
 	}
 	$text   = function ( $key, $length ) {
-		return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ), 0, $length ) : '';
+		return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? km_tidy( mb_substr( km_tidy( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) ), 0, $length ) ) : '';
 	};
 	$from   = km_clean_date( $text( 'km_from', 10 ) );
 	$fields = array(
@@ -255,20 +257,20 @@ add_action( 'template_redirect', function () {
 		'from'     => $from,
 		'to'       => isset( $_POST['km_to'] ) ? km_clean_date( $text( 'km_to', 10 ) ) : $from,
 		'name'     => $text( 'km_name', 100 ),
-		'email'    => sanitize_email( $text( 'km_email', 100 ) ),
+		'email'    => str_replace( ' ', '', $text( 'km_email', 100 ) ),
 		'phone'    => $text( 'km_phone', 40 ),
 		'address'  => $text( 'km_address', 200 ),
-		'message'  => isset( $_POST['km_message'] ) && is_string( $_POST['km_message'] ) ? mb_substr( sanitize_textarea_field( wp_unslash( $_POST['km_message'] ) ), 0, 2000 ) : '',
+		'message'  => isset( $_POST['km_message'] ) && is_string( $_POST['km_message'] ) ? mb_substr( km_tidy( sanitize_textarea_field( wp_unslash( $_POST['km_message'] ) ), true ), 0, 2000 ) : '',
 		'discount' => $text( 'km_discount', 1 ) && (int) get_post_meta( $object->ID, '_km_discount', true ) ? '1' : '',
 	);
 
 	$error = km_check_period( $object->ID, $fields['from'], $fields['to'] );
-	if ( '' === $error && ( ! $fields['name'] || ! is_email( $fields['email'] ) || ! $fields['phone'] || ! $fields['address'] ) ) {
+	if ( '' === $error && ( ! $fields['name'] || ! km_clean_email( $fields['email'] ) || ! $fields['phone'] || ! $fields['address'] ) ) {
 		$error = __( 'Please fill in name, email, phone and address.', 'kiss-miete' );
 	}
 	// Der Name steht in der Mail an die angegebene Adresse: keine Links, sonst liesse sich das Formular für Werbung missbrauchen.
-	if ( '' === $error && preg_match( '#://|www\.|@|[<>]#i', $fields['name'] ) ) {
-		$error = __( 'Please check the name.', 'kiss-miete' );
+	if ( '' === $error && ( preg_match( '#://|www\.|@|[<>]#i', $fields['name'] ) || ! preg_match( '/\p{L}/u', $fields['name'] ) || ! preg_match( '/\p{L}/u', $fields['address'] ) || preg_match_all( '/\d/', $fields['phone'] ) < 6 ) ) {
+		$error = __( 'Please check name, phone and address.', 'kiss-miete' );
 	}
 	$contract = get_post_meta( $object->ID, '_km_contract', true );
 	$accept   = $contract || get_post_meta( $object->ID, '_km_rules', true );
@@ -283,47 +285,63 @@ add_action( 'template_redirect', function () {
 	}
 	if ( '' === $error ) {
 		$id = km_create_booking( $fields + array(
-			'status'   => 'requested',
+			'status'   => 'pending',
+			'created'  => time(),
 			'price'    => km_total_price( $object->ID, $fields['from'], $fields['to'], (bool) $fields['discount'] ),
 			'contract' => $contract,
 			'accepted' => $accept ? current_time( 'Y-m-d H:i' ) : '',
 		) );
 		if ( $id ) {
-			if ( ! km_mail_request( $id ) ) {
-				update_post_meta( $id, '_km_mailfail', '1' );
+			if ( km_mail_verify( $id ) ) {
+				wp_safe_redirect( add_query_arg( 'km_ok', $object->ID ) . '#km-' . $object->ID, 303 );
+				exit;
 			}
-			wp_safe_redirect( add_query_arg( 'km_ok', $object->ID ) . '#km-' . $object->ID, 303 );
-			exit;
+			wp_delete_post( $id, true ); // Ohne Mail könnte der Mieter nicht bestätigen.
+			$error = __( 'The email could not be sent. Please contact us directly.', 'kiss-miete' );
+		} else {
+			$error = __( 'Sorry, somebody has just booked this date. Please choose another one.', 'kiss-miete' );
 		}
-		$error = __( 'Sorry, somebody has just booked this date. Please choose another one.', 'kiss-miete' );
 	}
 	$km_form = array( $object->ID => array( 'error' => $error, 'fields' => $fields ) );
 }, 20 );
 
-/** Bremse gegen Missbrauch: 5 Anfragen pro Stunde und Anschluss, 5 offene pro Mailadresse. */
+/**
+ * Bremse gegen Missbrauch: pro Stunde 5 Anfragen pro Anschluss und 20 insgesamt, dazu 5 offene pro Mailadresse.
+ * Unter einer Sperre, damit gleichzeitige Anfragen richtig gezählt werden.
+ */
 function km_too_many( $email ) {
-	$key   = 'km_ip_' . md5( wp_salt() . ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) );
-	$count = (int) get_transient( $key );
-	if ( $count >= 5 ) {
+	return ! km_locked( 'limit', function () use ( $email ) {
+		$ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$hour   = (int) floor( time() / HOUR_IN_SECONDS );
+		$limits = array(
+			'km_ip_' . md5( wp_salt() . $ip ) . $hour => 5,
+			'km_ip_all' . $hour                      => 20,
+		);
+		foreach ( $limits as $key => $limit ) {
+			if ( (int) get_transient( $key ) >= $limit ) {
+				return false;
+			}
+		}
+		$open = get_posts( array(
+			'post_type'      => 'km_booking',
+			'posts_per_page' => 5,
+			'fields'         => 'ids',
+			'meta_query'     => array(
+				array( 'key' => '_km_email', 'value' => $email ),
+				array( 'key' => '_km_status', 'value' => array( 'pending', 'requested' ), 'compare' => 'IN' ),
+			),
+		) );
+		if ( count( $open ) >= 5 ) {
+			return false;
+		}
+		foreach ( array_keys( $limits ) as $key ) {
+			set_transient( $key, (int) get_transient( $key ) + 1, HOUR_IN_SECONDS );
+		}
 		return true;
-	}
-	$open = get_posts( array(
-		'post_type'      => 'km_booking',
-		'posts_per_page' => 5,
-		'fields'         => 'ids',
-		'meta_query'     => array(
-			array( 'key' => '_km_email', 'value' => $email ),
-			array( 'key' => '_km_status', 'value' => 'requested' ),
-		),
-	) );
-	if ( count( $open ) >= 5 ) {
-		return true;
-	}
-	set_transient( $key, $count + 1, HOUR_IN_SECONDS );
-	return false;
+	} );
 }
 
-/* ---------- Vertragsseite für den Mieter ---------- */
+/* ---------- Persönliche Seite des Mieters: Status, Vertrag, bestätigen, stornieren ---------- */
 
 add_action( 'template_redirect', function () {
 	if ( ! isset( $_GET['km_vertrag'], $_GET['t'] ) || ! is_string( $_GET['km_vertrag'] ) || ! is_string( $_GET['t'] ) ) {
@@ -337,6 +355,21 @@ add_action( 'template_redirect', function () {
 	if ( ! $booking || '' === $booking['token'] || ! hash_equals( $booking['token'], $_GET['t'] ) ) {
 		wp_die( esc_html__( 'This link is not valid any more.', 'kiss-miete' ), '', array( 'response' => 404 ) );
 	}
+	// Nur auf Knopfdruck: Virenscanner und Mailprogramme öffnen Links von selbst.
+	if ( isset( $_POST['km_do'] ) ) {
+		$id = $booking['id'];
+		if ( 'confirm' === $_POST['km_do'] && km_set_status( $id, 'requested', array( 'pending' ) ) ) {
+			$sent = km_mail_request( $id );
+		} elseif ( 'cancel' === $_POST['km_do'] && km_can_cancel( $booking ) && km_set_status( $id, 'cancelled', array( $booking['status'] ) ) ) {
+			$sent = km_mail_cancelled( $id );
+		}
+		if ( isset( $sent ) && ! $sent ) {
+			update_post_meta( $id, '_km_mailfail', '1' );
+		}
+		wp_safe_redirect( km_contract_link( $booking ), 303 );
+		exit;
+	}
+	$free     = 'pending' !== $booking['status'] || km_is_free( $booking['object'], $booking['from'], $booking['to'], $booking['id'] );
 	$statuses = km_statuses();
 	$keeper   = 'confirmed' === $booking['status'] ? km_keeper( $booking['object'], $booking['from'] ) : null;
 	$rules    = get_post_meta( $booking['object'], '_km_rules', true );
@@ -353,6 +386,14 @@ add_action( 'template_redirect', function () {
 </head>
 <body class="km-page">
 	<p class="km-status"><?php esc_html_e( 'Status:', 'kiss-miete' ); ?> <strong><?php echo esc_html( isset( $statuses[ $booking['status'] ] ) ? $statuses[ $booking['status'] ] : '' ); ?></strong></p>
+	<?php if ( ! $free ) : ?>
+		<p class="km-error"><?php esc_html_e( 'Sorry, somebody has just booked this date. Please choose another one.', 'kiss-miete' ); ?></p>
+	<?php elseif ( 'pending' === $booking['status'] ) : ?>
+		<form method="post"><p><?php esc_html_e( 'Your request has not been sent yet.', 'kiss-miete' ); ?></p>
+			<p><button type="submit" name="km_do" value="confirm" class="km-button"><?php esc_html_e( 'Confirm request', 'kiss-miete' ); ?></button></p></form>
+	<?php elseif ( 'requested' === $booking['status'] ) : ?>
+		<p><?php esc_html_e( 'We have received your request and will get back to you. The booking only becomes binding when we confirm it.', 'kiss-miete' ); ?></p>
+	<?php endif; ?>
 	<?php if ( $keeper ) : ?>
 		<p><?php esc_html_e( 'Contact for the handover:', 'kiss-miete' ); ?><br><?php echo nl2br( esc_html( km_person_lines( $keeper ) ) ); ?></p>
 	<?php endif; ?>
@@ -372,6 +413,13 @@ add_action( 'template_redirect', function () {
 		<p><a href="<?php echo esc_url( $rules ); ?>"><?php esc_html_e( 'House rules / instructions', 'kiss-miete' ); ?></a></p>
 	<?php endif; ?>
 	<p class="km-print"><button type="button" onclick="print()"><?php esc_html_e( 'Print', 'kiss-miete' ); ?></button></p>
+	<?php if ( km_can_cancel( $booking ) ) : ?>
+		<details class="km-print"><summary><?php esc_html_e( 'Cancel the booking', 'kiss-miete' ); ?></summary>
+			<form method="post"><p><?php esc_html_e( 'Do you really want to cancel? The date becomes free for others at once.', 'kiss-miete' ); ?></p>
+				<p><button type="submit" name="km_do" value="cancel" class="km-button"><?php esc_html_e( 'Yes, cancel', 'kiss-miete' ); ?></button></p></form></details>
+	<?php elseif ( 'confirmed' === $booking['status'] && $booking['from'] >= current_time( 'Y-m-d' ) ) : ?>
+		<p class="km-print"><?php esc_html_e( 'This booking can no longer be cancelled online. Please contact us.', 'kiss-miete' ); ?></p>
+	<?php endif; ?>
 </body>
 </html>
 	<?php

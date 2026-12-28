@@ -16,12 +16,15 @@ add_action( 'admin_enqueue_scripts', function () {
 
 /** Meldung auf der nächsten Seite. */
 function km_notice( $text, $type = 'success' ) {
-	set_transient( 'km_notice_' . get_current_user_id(), array( $text, $type ), 60 );
+	$key       = 'km_notice_' . get_current_user_id();
+	$notices   = array_filter( (array) get_transient( $key ), 'is_array' );
+	$notices[] = array( $text, $type );
+	set_transient( $key, $notices, 60 );
 }
 add_action( 'admin_notices', function () {
-	$notice = get_transient( 'km_notice_' . get_current_user_id() );
-	if ( is_array( $notice ) ) {
-		delete_transient( 'km_notice_' . get_current_user_id() );
+	$notices = array_filter( (array) get_transient( 'km_notice_' . get_current_user_id() ), 'is_array' );
+	delete_transient( 'km_notice_' . get_current_user_id() );
+	foreach ( $notices as $notice ) {
 		printf( '<div class="notice notice-%s is-dismissible"><p>%s</p></div>', esc_attr( $notice[1] ), esc_html( $notice[0] ) );
 	}
 } );
@@ -33,10 +36,19 @@ add_filter( 'post_updated_messages', function ( $messages ) {
 } );
 
 function km_post( $key ) {
-	return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : ''; // phpcs:ignore -- Aufrufer prüft die Nonce.
+	return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? km_tidy( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) ) : ''; // phpcs:ignore -- Aufrufer prüft die Nonce.
 }
 function km_post_text( $key ) {
-	return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) ) : ''; // phpcs:ignore -- Aufrufer prüft die Nonce.
+	return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? km_tidy( sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) ), true ) : ''; // phpcs:ignore -- Aufrufer prüft die Nonce.
+}
+/** Betrag aus einem Formular. Was sich nicht lesen lässt, wird gemeldet statt still verworfen. */
+function km_post_money( $key ) {
+	$cents = km_parse_money( km_post( $key ) );
+	if ( '' === $cents && '' !== km_post( $key ) ) {
+		/* translators: %s: what was typed */
+		km_notice( sprintf( __( 'This is not a valid amount and was ignored: %s', 'kiss-miete' ), km_post( $key ) ), 'error' );
+	}
+	return $cents;
 }
 
 /** Darf dieses Speichern unsere Felder schreiben? */
@@ -81,6 +93,8 @@ add_action( 'edit_form_after_title', function ( $post ) {
 				<label><?php esc_html_e( 'at least', 'kiss-miete' ); ?> <input type="number" min="0" max="365" name="km_lead" value="<?php echo (int) km_limit( $post->ID, 'lead' ); ?>"> <?php esc_html_e( 'days ahead', 'kiss-miete' ); ?></label>
 				<label><?php esc_html_e( 'at most', 'kiss-miete' ); ?> <input type="number" min="1" max="24" name="km_months" value="<?php echo (int) km_limit( $post->ID, 'months' ); ?>"> <?php esc_html_e( 'months ahead', 'kiss-miete' ); ?></label>
 			</div></div>
+		<div class="km-row"><label for="km_cancel"><?php esc_html_e( 'Cancel online', 'kiss-miete' ); ?></label>
+			<div><input type="number" min="0" max="365" id="km_cancel" name="km_cancel" value="<?php echo (int) km_limit( $post->ID, 'cancel' ); ?>"> <?php esc_html_e( 'days before the start at the latest', 'kiss-miete' ); ?></div></div>
 		<div class="km-row"><label for="km_times"><?php esc_html_e( 'Handover and return', 'kiss-miete' ); ?></label>
 			<div><input type="text" class="regular-text" id="km_times" name="km_times" placeholder="<?php esc_attr_e( 'e.g. 09:00 to 08:00 on the next day', 'kiss-miete' ); ?>" value="<?php echo esc_attr( $meta( 'times' ) ); ?>"></div></div>
 		<div class="km-row"><label for="km_discount"><?php esc_html_e( 'Discount', 'kiss-miete' ); ?></label>
@@ -114,9 +128,9 @@ add_action( 'save_post_km_object', function ( $post_id ) {
 	if ( ! km_can_save( $post_id ) ) {
 		return;
 	}
-	$prices = array( 'holiday' => km_parse_money( km_post( 'km_price_holiday' ) ) );
+	$prices = array( 'holiday' => km_post_money( 'km_price_holiday' ) );
 	for ( $n = 1; $n <= 7; $n++ ) {
-		$prices[ $n ] = km_parse_money( km_post( 'km_price_' . $n ) );
+		$prices[ $n ] = km_post_money( 'km_price_' . $n );
 	}
 	$keeper = km_post( 'km_keeper' );
 	$min    = max( 1, (int) km_post( 'km_min_days' ) );
@@ -125,11 +139,12 @@ add_action( 'save_post_km_object', function ( $post_id ) {
 		'min_days'       => $min,
 		'max_days'       => max( $min, (int) km_post( 'km_max_days' ) ),
 		'lead'           => max( 0, (int) km_post( 'km_lead' ) ),
+		'cancel'         => max( 0, (int) ( '' === km_post( 'km_cancel' ) ? 14 : km_post( 'km_cancel' ) ) ),
 		'months'         => max( 1, (int) km_post( 'km_months' ) ),
 		'times'          => km_post( 'km_times' ),
-		'discount'       => km_parse_money( km_post( 'km_discount' ) ),
+		'discount'       => km_post_money( 'km_discount' ),
 		'discount_label' => km_post( 'km_discount_label' ) ?: __( 'Discount', 'kiss-miete' ),
-		'deposit'        => km_parse_money( km_post( 'km_deposit' ) ),
+		'deposit'        => km_post_money( 'km_deposit' ),
 		'keeper'         => 'plan' === $keeper || isset( km_keepers()[ $keeper ] ) ? $keeper : '',
 		'rules'          => isset( $_POST['km_rules'] ) && is_string( $_POST['km_rules'] ) ? esc_url_raw( wp_unslash( $_POST['km_rules'] ), array( 'http', 'https' ) ) : '',
 		'contract'       => km_post_text( 'km_contract' ),
@@ -163,10 +178,11 @@ add_action( 'edit_form_after_title', function ( $post ) {
 	};
 	wp_nonce_field( 'km_save', 'km_nonce' );
 	?>
+	<input type="hidden" name="km_was" value="<?php echo esc_attr( $booking['status'] ); ?>">
 	<div class="postbox km-form">
 		<div class="km-row"><label for="km_status"><?php esc_html_e( 'Status', 'kiss-miete' ); ?></label>
 			<div><select id="km_status" name="km_status">
-				<?php foreach ( km_statuses() as $key => $label ) : ?>
+				<?php foreach ( array_diff_key( km_statuses(), 'pending' === $status ? array() : array( 'pending' => 1 ) ) as $key => $label ) : ?>
 					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $status, $key ); ?>><?php echo esc_html( $label ); ?></option>
 				<?php endforeach; ?>
 			</select>
@@ -227,8 +243,12 @@ add_action( 'save_post_km_booking', function ( $post_id ) {
 		km_notice( __( 'Not saved: please check object and period.', 'kiss-miete' ), 'error' );
 		return;
 	}
+	if ( km_post( 'km_was' ) !== $old['status'] ) {
+		km_notice( __( 'Not saved: the status has changed in the meantime, for example because the tenant has cancelled. Please check the booking again.', 'kiss-miete' ), 'error' );
+		return;
+	}
 	$discount = '1' === km_post( 'km_discount' ) ? '1' : '';
-	$price    = km_parse_money( km_post( 'km_price' ) );
+	$price    = km_post_money( 'km_price' );
 	if ( $discount !== $old['discount'] && (string) $price === (string) $old['price'] ) {
 		$price = ''; // Rabatt geändert, Preis nicht von Hand: neu berechnen.
 	}
@@ -241,7 +261,7 @@ add_action( 'save_post_km_booking', function ( $post_id ) {
 		'discount' => $discount,
 		'paid'     => km_clean_date( km_post( 'km_paid' ) ),
 		'name'     => km_post( 'km_name' ),
-		'email'    => sanitize_email( km_post( 'km_email' ) ),
+		'email'    => km_clean_email( km_post( 'km_email' ) ),
 		'phone'    => km_post( 'km_phone' ),
 		'address'  => km_post( 'km_address' ),
 		'note'     => km_post_text( 'km_note' ),
@@ -266,17 +286,16 @@ add_action( 'save_post_km_booking', function ( $post_id ) {
 	}
 	$busy = true; // wp_update_post ruft diesen Hook noch einmal auf.
 	wp_update_post( wp_slash( array( 'ID' => $post_id, 'post_title' => $fields['name'] ?: km_statuses()[ $status ] ) ) );
-	km_notice( __( 'Saved.', 'kiss-miete' ) );
-	if ( $status !== $old['status'] && km_post( 'km_inform' ) ) {
-		km_inform( $post_id, km_post_text( 'km_text' ) );
+	if ( $status === $old['status'] || ! km_post( 'km_inform' ) || ! km_inform( $post_id, km_post_text( 'km_text' ) ) ) {
+		km_notice( __( 'Saved.', 'kiss-miete' ) );
 	}
 } );
 
-/** Mail zum neuen Status schicken und sagen, ob es geklappt hat. */
+/** Mail zum neuen Status schicken und sagen, ob es geklappt hat. false, wenn es zu diesem Status keine Mail gibt. */
 function km_inform( $id, $text = '' ) {
 	$booking = km_get_booking( $id );
 	if ( ! in_array( $booking['status'], array( 'confirmed', 'declined', 'cancelled' ), true ) ) {
-		return;
+		return false;
 	}
 	if ( km_mail_status( $id, $text ) ) {
 		delete_post_meta( $id, '_km_mailfail' );
@@ -289,6 +308,7 @@ function km_inform( $id, $text = '' ) {
 		update_post_meta( $id, '_km_mailfail', '1' );
 		km_notice( __( 'Saved, but the email could not be sent. Please inform the tenant yourself.', 'kiss-miete' ), 'warning' );
 	}
+	return true;
 }
 
 /** Bestätigen, ablehnen, bezahlt: ein Klick in der Liste. */
@@ -307,7 +327,7 @@ add_action( 'admin_post_km_booking', function () {
 	if ( 'paid' === $do ) {
 		km_save_fields( $id, array( 'paid' => current_time( 'Y-m-d' ) ) );
 	} elseif ( in_array( $do, array( 'confirmed', 'declined' ), true ) && 'requested' === km_get_booking( $id )['status'] ) {
-		if ( km_set_status( $id, $do ) ) {
+		if ( km_set_status( $id, $do, array( 'requested' ) ) ) {
 			km_inform( $id );
 		} else {
 			km_notice( __( 'Not possible: this period is already taken. The booking does not reserve it.', 'kiss-miete' ), 'error' );

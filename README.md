@@ -14,8 +14,8 @@ Neue Versionen erscheinen danach wie bei jedem anderen Plugin unter *Dashboard �
 
 ## So läuft eine Miete ab
 
-1. Der Mieter wählt im Kalender einen freien Tag, sieht den Preis, füllt das Formular aus und akzeptiert den Vertrag. Der Tag ist sofort vorgemerkt.
-2. Mieter, Büro und die zuständige Person im Übergabeplan erhalten eine Mail.
+1. Der Mieter wählt im Kalender einen freien Tag, sieht den Preis, füllt das Formular aus und akzeptiert den Vertrag.
+2. Er erhält eine Mail mit einem Link und bestätigt dort seine Anfrage. Das Datum ist eine Stunde lang vorgemerkt, danach wird es ohne Bestätigung wieder frei. Erst nach der Bestätigung erfahren Büro und die zuständige Person im Übergabeplan davon.
 3. Du bestätigst oder lehnst ab, mit einem Klick in der Liste *Buchungen*. Der Mieter wird informiert und bekommt mit der Bestätigung den Kontakt für die Übergabe.
 4. Ist das Geld da, markierst du die Buchung als bezahlt. *Abrechnung* zeigt pro Jahr Total, bezahlt und offen, mit Export für Excel.
 
@@ -33,10 +33,13 @@ Jedes Objekt hat eine eigene Seite unter `/miete/…`. Anderswo hilft der Block 
 ## Gut zu wissen
 
 - **Preise:** Ein leerer Wochentag ist nicht mietbar. Feiertage werden berechnet, welche gelten, wählst du in den Einstellungen.
+- **Vorlaufzeit:** Pro Objekt legst du fest, wie viele Tage im Voraus man mindestens bucht (Vorgabe: 2) und wie viele Monate höchstens.
 - **Rabatt:** Der Mieter hakt ihn an, du prüfst ihn vor dem Bestätigen.
 - **Anfragen per Mail oder Telefon:** *Vermietung → Neue Buchung* erfassen. Der Tag ist sofort belegt, der Preis wird berechnet, und die Bestätigung geht per Mail an Mieter und Übergabe. Mindestfrist und Mietdauer gelten hier nicht.
 - **Tage sperren:** Neue Buchung mit dem Status «Gesperrt (Eigenbedarf)».
 - **Vertrag:** Er ist freiwillig. Ohne Text gilt die bestätigte Buchung. Der mitgelieferte Text ist nur ein Beispiel. Bitte vor dem Einsatz anpassen und prüfen. Jede Buchung behält den Text, den der Mieter akzeptiert hat.
+- **Stornieren:** Der Mieter kann es über den Link in seiner Mail selbst, bis zur Frist, die du pro Objekt einstellst (Vorgabe: 14 Tage vorher). Alle Beteiligten werden informiert.
+- **Schutz vor Missbrauch:** Pro Stunde höchstens 5 Anfragen pro Internetanschluss und 20 insgesamt. Anfragen mit falscher Mailadresse kommen nie bei dir an.
 - **Hinweise mit der Bestätigung:** Text pro Objekt, den nur bestätigte Mieter erhalten, z. B. wohin der Schlüssel bei der Rückgabe kommt.
 - **Rolle:** Wer nur die Vermietung betreut, bekommt die Rolle «Vermietung verwalten» und sieht sonst nichts von WordPress ausser Mediathek und eigenem Profil.
 - **Mails:** Das Plugin verschickt sie über WordPress. Kommen sie nicht an, hilft ein SMTP-Plugin.

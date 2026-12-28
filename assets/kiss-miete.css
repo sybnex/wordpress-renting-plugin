@@ -49,5 +49,6 @@
 .km-error { border-color: #b32d2e; background: rgb(179 45 46 / .1); }
 
 /* Vertragsseite */
+.km-button { padding: .7em 1.4em; border: 0; border-radius: 4px; background: #1f6b43; color: #fff; font: inherit; cursor: pointer; }
 .km-page { max-width: 44em; margin: 2em auto; padding: 0 1em; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
 @media print { .km-print, .km-status { display: none; } .km-contract { border: 0; padding: 0; } }

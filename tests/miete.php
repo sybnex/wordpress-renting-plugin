@@ -14,6 +14,9 @@ function __( $text ) {
 function get_option( $name, $default = '' ) {
 	return 'km_settings' === $name ? array( 'holidays' => array( 'new_year', 'jan2', 'good_friday', 'easter', 'easter_monday', 'ascension', 'whit_sunday', 'whit_monday', 'aug1', 'christmas', 'dec26', 'dec27_31' ), 'own_days' => "12-06\n2027-05-08" ) : $default;
 }
+function is_email( $email ) {
+	return filter_var( $email, FILTER_VALIDATE_EMAIL );
+}
 function get_bloginfo() {
 	return '';
 }
@@ -58,9 +61,15 @@ check( 'nicht mietbar', km_day_price( 1, '2027-01-10' ), null );
 check( 'Zeitraum mit gesperrtem Tag', km_total_price( 1, '2027-01-11', '2027-01-13' ), null );
 check( 'Feiertag ohne eigenen Preis', km_day_price( 1, '2027-03-29' ), 0 );
 
-foreach ( array( "1'200.50" => 120050, '120' => 12000, '0' => 0, '12,5' => 1250, '' => '', '-5' => '', 'abc' => '', '1.234' => '', '19.99' => 1999 ) as $text => $cents ) {
+foreach ( array( "1'200.50" => 120050, '120' => 12000, '0' => 0, '12,5' => 1250, '' => '', '-5' => '', 'abc' => '', '1.234' => '', '19.99' => 1999, "CHF 1'200.-" => 120000, '120.–' => 12000, "\u{A0}85 " => 8500, '   ' => '', 'CHF' => '' ) as $text => $cents ) {
 	check( "Betrag \"$text\"", km_parse_money( $text ), $cents );
 }
+check( 'nur Leerzeichen', km_tidy( " \t\u{A0}\u{3000}\u{200B}\u{2800} " ), '' );
+check( 'Ränder und doppelte', km_tidy( "\u{A0} Anna \u{2009}  Meier\n" ), 'Anna Meier' );
+check( 'mehrzeilig', km_tidy( " a\r\n\r\nb\u{A0}c  \n ", true ), "a\n\nb c" );
+check( 'gedrehte Schrift', km_tidy( "ab\u{202E}cd" ), 'abcd' );
+check( 'Mail mit Leerzeichen', km_clean_email( " anna @example.org\u{A0}" ), 'anna@example.org' );
+check( 'Mail mit Zeilenumbruch', km_clean_email( "a@b.ch\nBcc: x@y.ch" ), '' );
 check( 'Anzahl Tage', km_count_days( '2027-03-27', '2027-03-29' ), 3 );
 check( 'Woche über den Jahreswechsel', km_week( '2027-01-01' ), '2026-W53' );
 echo "$count Prüfungen, $errors Fehler\n";

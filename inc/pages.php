@@ -89,12 +89,12 @@ add_action( 'admin_post_km_plan', function () {
 			continue;
 		}
 		$get  = function ( $field ) use ( $person ) {
-			return isset( $person[ $field ] ) && is_string( $person[ $field ] ) ? sanitize_text_field( $person[ $field ] ) : '';
+			return isset( $person[ $field ] ) && is_string( $person[ $field ] ) ? km_tidy( sanitize_text_field( $person[ $field ] ) ) : '';
 		};
 		$name = $get( 'name' );
 		if ( '' !== $name ) {
 			$key             = preg_match( '/^p[a-z0-9]{8}$/D', (string) $key ) ? $key : 'p' . substr( bin2hex( random_bytes( 4 ) ), 0, 8 );
-			$keepers[ $key ] = array( 'name' => $name, 'email' => sanitize_email( $get( 'email' ) ), 'phone' => $get( 'phone' ) );
+			$keepers[ $key ] = array( 'name' => $name, 'email' => km_clean_email( $get( 'email' ) ), 'phone' => $get( 'phone' ) );
 		}
 	}
 	update_option( 'km_keepers', $keepers, false );
@@ -235,10 +235,10 @@ add_action( 'admin_post_km_settings', function () {
 	$own = array_filter( preg_split( '/\s+/', km_post_text( 'km_own_days' ), -1, PREG_SPLIT_NO_EMPTY ), function ( $day ) {
 		return km_clean_date( 5 === strlen( $day ) ? '2024-' . $day : $day );
 	} );
-	$email = sanitize_email( km_post( 'km_email' ) );
+	$email = km_clean_email( km_post( 'km_email' ) );
 	update_option( 'km_settings', array(
 		'landlord' => km_post_text( 'km_landlord' ),
-		'email'    => is_email( $email ) ? $email : km_setting( 'email' ),
+		'email'    => $email ? $email : km_setting( 'email' ),
 		'currency' => mb_substr( km_post( 'km_currency' ), 0, 5 ) ?: 'CHF',
 		'holidays' => array_values( array_intersect( array_keys( km_holiday_list() ), isset( $_POST['km_holidays'] ) && is_array( $_POST['km_holidays'] ) ? array_filter( wp_unslash( $_POST['km_holidays'] ), 'is_string' ) : array() ) ), // phpcs:ignore -- nur bekannte Werte.
 		'own_days' => implode( "\n", array_slice( $own, 0, 200 ) ),
