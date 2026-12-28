@@ -1,0 +1,53 @@
+/* Übernimmt Schrift und Farben vom Theme. */
+.km-booking, .km-list { --km-line: rgb(128 128 128 / .3); --km-soft: rgb(128 128 128 / .12); }
+
+/* Übersicht */
+.km-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 1.5em; }
+.km-list li { margin: 0; }
+.km-list a { display: block; }
+.km-list img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; margin-bottom: .5em; }
+.km-list span { display: block; font-size: .9em; }
+
+/* Preise */
+.km-booking > * { margin-block: 0 1.5em; }
+.km-prices { width: 100%; border-collapse: collapse; border: 0; }
+.km-prices th, .km-prices td { padding: .4em 0; border: 0; border-bottom: 1px solid var(--km-line); text-align: left; font-weight: inherit; }
+.km-prices td { text-align: right; }
+
+/* Kalender */
+.km-calendar { position: relative; }
+.km-nav { position: absolute; right: 0; top: 0; display: flex; gap: .3em; }
+.km-nav[hidden], .km-month[hidden], .km-total[hidden] { display: none; }
+.km-nav button { width: 2.4em; height: 2.4em; padding: 0; border: 1px solid var(--km-line); border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.km-nav button:disabled { opacity: .3; cursor: default; }
+.km-month { width: 100%; table-layout: fixed; border-collapse: collapse; border: 0; margin: 0 0 1em; }
+.km-month caption { text-align: left; font-size: 1.2em; font-weight: 600; line-height: 2; margin: 0 0 .4em; caption-side: top; }
+.km-month th { font-size: .8em; font-weight: 600; text-align: center; padding: .3em 0; border: 0; }
+.km-month td { border: 1px solid var(--km-line); height: 3.4em; padding: 0; text-align: center; vertical-align: middle; line-height: 1.2; }
+.km-month td:empty { border: 0; }
+.km-month small { display: block; font-size: .7em; }
+.km-month button { width: 100%; height: 100%; min-height: 3.4em; padding: 0; border: 0; border-radius: 0; background: rgb(46 139 87 / .16); color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
+.km-month button:hover { background: rgb(46 139 87 / .32); }
+.km-month button[aria-pressed="true"] { background: #1f6b43; color: #fff; }
+.km-taken { background: var(--km-soft); }
+.km-taken span { text-decoration: line-through; }
+.km-off { opacity: .45; }
+
+/* Formular */
+.km-form { border-top: 1px solid var(--km-line); padding-top: 1em; }
+.km-form > * { margin-block: 0 1em; }
+.km-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .8em 1.2em; }
+.km-fields p { margin: 0; }
+.km-fields label { display: block; font-size: .9em; }
+.km-fields input, .km-fields textarea { width: 100%; box-sizing: border-box; padding: .5em; font: inherit; }
+.km-wide { grid-column: 1 / -1; }
+.km-trap { position: absolute; left: -9999px; }
+.km-contract { padding: 1em; margin-top: .5em; border: 1px solid rgb(128 128 128 / .3); font-size: .95em; }
+.km-total { font-size: 1.2em; }
+.km-note { font-size: .85em; opacity: .8; }
+.km-ok, .km-error { padding: .8em 1em; border-left: 4px solid #2e8b57; background: rgb(46 139 87 / .12); }
+.km-error { border-color: #b32d2e; background: rgb(179 45 46 / .1); }
+
+/* Vertragsseite */
+.km-page { max-width: 44em; margin: 2em auto; padding: 0 1em; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+@media print { .km-print, .km-status { display: none; } .km-contract { border: 0; padding: 0; } }

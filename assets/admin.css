@@ -1,0 +1,18 @@
+.km-form { margin: 16px 0; padding: 8px 16px; }
+.km-row { display: flex; gap: 12px; padding: 8px 0; align-items: baseline; }
+.km-row > :first-child { flex: 0 0 150px; font-weight: 600; }
+.km-row > div { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.km-row p { width: 100%; margin: 0; }
+.km-row textarea { width: 100%; }
+.km-row input[type=number] { width: 70px; }
+.km-money, .km-day input { width: 80px; }
+.km-day { display: flex; flex-direction: column; font-size: 12px; }
+.km-row .submitdelete { color: #b32d2e; }
+.km-table { max-width: 900px; margin-top: 12px; }
+.km-table .km-right { text-align: right; }
+.km-holidays { columns: 2 200px; max-width: 600px; }
+.form-table td .km-holidays label { display: block; }
+.km-badge { padding: 2px 8px; border-radius: 10px; background: #dcdcde; white-space: nowrap; }
+.km-requested { background: #f5e6ab; }
+.km-confirmed { background: #b8e6bf; }
+@media (max-width: 600px) { .km-row { flex-direction: column; gap: 4px; } .km-row > :first-child { flex: none; } .km-row > div { width: 100%; } }

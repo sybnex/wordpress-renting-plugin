@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          for f in assets/*.js; do node --check "$f"; done
+          php tests/miete.php
+          php tests/texte.php
+      - name: Release, if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/release.sh
